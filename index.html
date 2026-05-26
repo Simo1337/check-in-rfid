@@ -1,0 +1,276 @@
+<!-- Chosen Palette: Warm Stone and Deep Cyan -->
+<!-- Application Structure Plan: Dashboard layout. The left column provides essential technical context (answering the user's query about memory banks) and input forms. The right column provides real-time visualization of the 512-bit User Memory capacity and the live Hex payload generation. This interactive approach helps the user instantly verify if their string data fits within the physical limits of the Impinj Monza 4QT tag. -->
+<!-- Visualization & Content Choices: A Chart.js Doughnut chart visually compares used bits vs available bits in User Memory (Goal: Inform/Compare). Dynamic HTML text blocks display the calculated Hex/Binary payloads (Goal: Inform/Output). Layout utilizes Tailwind Grid (Goal: Organize). No SVG or Mermaid used, ensuring compliance while maximizing interactivity. -->
+<!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Progettista Codifica RFID - Impinj Monza 4QT</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 350px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+        .hex-box {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+            word-break: break-all;
+        }
+    </style>
+</head>
+<body class="bg-stone-50 text-stone-800 font-sans antialiased min-h-screen">
+
+    <header class="bg-cyan-900 text-white shadow-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <h1 class="text-3xl font-bold tracking-tight">Dashboard Codifica RFID Monza 4QT</h1>
+            <p class="mt-2 text-cyan-100 text-sm">Strumento di calcolo interattivo per User Memory a 512-bit ed encoding passeggeri.</p>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <div class="bg-white rounded-xl shadow-sm border border-stone-200 p-6 mb-8">
+            <h2 class="text-xl font-semibold text-stone-900 mb-3">Introduzione e Struttura Memoria</h2>
+            <p class="text-stone-600 mb-4">
+                Questa applicazione è progettata per assistere nella codifica dei tag <strong>Impinj Monza 4QT RAIN RFID</strong>. 
+                Rispondendo al tuo dubbio principale: le password (Access Password e Kill Password) <strong>non</strong> fanno parte dei 512 bit della <em>User Memory</em>. 
+                Si trovano in un banco di memoria separato chiamato <em>Reserved Memory</em> (Bank 00), che comprende 64 bit totali (32 bit per ciascuna password). 
+                Pertanto, hai a disposizione <strong>tutti e 512 i bit (64 Byte) della User Memory</strong> esclusivamente per i dati del passeggero (Volo, Nome, Telefono).
+            </p>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 text-sm text-center">
+                <div class="bg-stone-100 p-3 rounded-lg border border-stone-200">
+                    <span class="block font-bold text-stone-700">Bank 00: Reserved</span>
+                    <span class="text-stone-500">64 bit (Password)</span>
+                </div>
+                <div class="bg-stone-100 p-3 rounded-lg border border-stone-200">
+                    <span class="block font-bold text-stone-700">Bank 01: EPC</span>
+                    <span class="text-stone-500">128 bit (Identificativo)</span>
+                </div>
+                <div class="bg-stone-100 p-3 rounded-lg border border-stone-200">
+                    <span class="block font-bold text-stone-700">Bank 10: TID</span>
+                    <span class="text-stone-500">96 bit (Seriale chip)</span>
+                </div>
+                <div class="bg-cyan-100 p-3 rounded-lg border border-cyan-300 ring-2 ring-cyan-500 ring-offset-1">
+                    <span class="block font-bold text-cyan-900">Bank 11: User</span>
+                    <span class="text-cyan-700">512 bit (Dati Passeggero)</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <div class="lg:col-span-5 space-y-6">
+                
+                <div class="bg-white rounded-xl shadow-sm border border-stone-200 p-6">
+                    <h3 class="text-lg font-semibold text-stone-900 mb-4">Inserimento Dati Passeggero</h3>
+                    <p class="text-sm text-stone-500 mb-6">Inserisci i dati nei campi sottostanti. Il sistema calcolerà automaticamente l'ingombro in bit (utilizzando la codifica ASCII a 8 bit per carattere) e genererà il payload esadecimale.</p>
+                    
+                    <form id="encodingForm" class="space-y-5">
+                        <div>
+                            <label for="flightNumber" class="block text-sm font-medium text-stone-700">Numero di Volo</label>
+                            <input type="text" id="flightNumber" value="AZ1742" maxlength="10" class="mt-1 block w-full rounded-md border-stone-300 shadow-sm focus:border-cyan-500 focus:ring-cyan-500 sm:text-sm px-3 py-2 border">
+                        </div>
+                        <div>
+                            <label for="passengerName" class="block text-sm font-medium text-stone-700">Nome e Cognome (es. M.Rossi)</label>
+                            <input type="text" id="passengerName" value="M.Rossi" maxlength="30" class="mt-1 block w-full rounded-md border-stone-300 shadow-sm focus:border-cyan-500 focus:ring-cyan-500 sm:text-sm px-3 py-2 border">
+                        </div>
+                        <div>
+                            <label for="phoneNumber" class="block text-sm font-medium text-stone-700">Numero di Telefono (con prefisso)</label>
+                            <input type="text" id="phoneNumber" value="+393331234567" maxlength="15" class="mt-1 block w-full rounded-md border-stone-300 shadow-sm focus:border-cyan-500 focus:ring-cyan-500 sm:text-sm px-3 py-2 border">
+                        </div>
+                    </form>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm border border-stone-200 p-6">
+                    <h3 class="text-lg font-semibold text-stone-900 mb-4">Metriche di Memoria</h3>
+                    <div class="space-y-4">
+                        <div class="flex justify-between items-center pb-2 border-b border-stone-100">
+                            <span class="text-stone-600 text-sm">Caratteri Totali:</span>
+                            <span id="metricChars" class="font-semibold text-stone-900">0</span>
+                        </div>
+                        <div class="flex justify-between items-center pb-2 border-b border-stone-100">
+                            <span class="text-stone-600 text-sm">Bit Utilizzati:</span>
+                            <span id="metricBits" class="font-semibold text-cyan-700">0 / 512</span>
+                        </div>
+                        <div class="flex justify-between items-center pb-2 border-b border-stone-100">
+                            <span class="text-stone-600 text-sm">Byte Utilizzati:</span>
+                            <span id="metricBytes" class="font-semibold text-stone-900">0 / 64</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-stone-600 text-sm">Stato:</span>
+                            <span id="metricStatus" class="inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800">Valido</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="lg:col-span-7 space-y-6">
+                
+                <div class="bg-white rounded-xl shadow-sm border border-stone-200 p-6">
+                    <h3 class="text-lg font-semibold text-stone-900 mb-2">Utilizzo User Memory (512 bit)</h3>
+                    <p class="text-sm text-stone-500 mb-4">Questa visualizzazione mostra la percentuale di User Memory allocata ai dati inseriti rispetto allo spazio totale disponibile sul tag Monza 4QT.</p>
+                    
+                    <div class="chart-container">
+                        <canvas id="memoryChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm border border-stone-200 p-6">
+                    <h3 class="text-lg font-semibold text-stone-900 mb-2">Payload Generato (Esadecimale)</h3>
+                    <p class="text-sm text-stone-500 mb-4">Questo è il blocco dati pronto per essere scritto nella User Memory (Bank 11) tramite il tuo reader RFID. I dati sono separati da un carattere separatore (Pipe | = 0x7C) generato in automatico.</p>
+                    
+                    <div class="bg-stone-900 rounded-lg p-4 relative">
+                        <p class="text-xs text-stone-400 mb-2 uppercase tracking-wide">Hex String</p>
+                        <p id="hexOutput" class="text-green-400 hex-box text-sm leading-relaxed tracking-wider"></p>
+                    </div>
+
+                    <div class="mt-4 bg-stone-50 rounded-lg p-4 border border-stone-200">
+                        <p class="text-xs text-stone-500 uppercase tracking-wide mb-1">Mappatura del blocco logico</p>
+                        <p id="stringOutput" class="text-stone-800 text-sm font-medium"></p>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        const flightInput = document.getElementById('flightNumber');
+        const nameInput = document.getElementById('passengerName');
+        const phoneInput = document.getElementById('phoneNumber');
+        
+        const metricChars = document.getElementById('metricChars');
+        const metricBits = document.getElementById('metricBits');
+        const metricBytes = document.getElementById('metricBytes');
+        const metricStatus = document.getElementById('metricStatus');
+        
+        const hexOutput = document.getElementById('hexOutput');
+        const stringOutput = document.getElementById('stringOutput');
+        
+        const MAX_BITS = 512;
+        const SEPARATOR = '|';
+        
+        let memoryChartInstance = null;
+
+        function stringToHex(str) {
+            let hex = '';
+            for (let i = 0; i < str.length; i++) {
+                hex += str.charCodeAt(i).toString(16).padStart(2, '0').toUpperCase();
+            }
+            return hex;
+        }
+
+        function initChart() {
+            const ctx = document.getElementById('memoryChart').getContext('2d');
+            memoryChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Bit Utilizzati', 'Bit Liberi'],
+                    datasets: [{
+                        data: [0, 512],
+                        backgroundColor: ['#0e7490', '#e7e5e4'],
+                        borderWidth: 0,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '75%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                font: {
+                                    family: "'Inter', sans-serif",
+                                    size: 14
+                                },
+                                color: '#444'
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return ' ' + context.label + ': ' + context.raw + ' bit';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateApplicationState() {
+            const flight = flightInput.value.trim();
+            const name = nameInput.value.trim();
+            const phone = phoneInput.value.trim();
+
+            const combinedString = flight + SEPARATOR + name + SEPARATOR + phone;
+            
+            const totalChars = combinedString.length;
+            const totalBits = totalChars * 8;
+            const totalBytes = totalChars;
+
+            metricChars.textContent = totalChars;
+            metricBits.textContent = totalBits + ' / ' + MAX_BITS;
+            metricBytes.textContent = totalBytes + ' / ' + (MAX_BITS / 8);
+
+            if (totalBits > MAX_BITS) {
+                metricStatus.textContent = 'Memoria Superata';
+                metricStatus.className = 'inline-flex items-center rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-800';
+            } else {
+                metricStatus.textContent = 'Capacità Valida';
+                metricStatus.className = 'inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800';
+            }
+
+            stringOutput.textContent = combinedString;
+            
+            const hexResult = stringToHex(combinedString);
+            
+            let formattedHex = '';
+            for(let i = 0; i < hexResult.length; i += 4) {
+                formattedHex += hexResult.substring(i, i+4) + ' ';
+            }
+            hexOutput.textContent = formattedHex.trim();
+
+            if (memoryChartInstance) {
+                let used = totalBits > MAX_BITS ? MAX_BITS : totalBits;
+                let free = MAX_BITS - used;
+                memoryChartInstance.data.datasets[0].data = [used, free];
+                
+                if (totalBits > MAX_BITS) {
+                    memoryChartInstance.data.datasets[0].backgroundColor = ['#ef4444', '#e7e5e4'];
+                } else {
+                    memoryChartInstance.data.datasets[0].backgroundColor = ['#0e7490', '#e7e5e4'];
+                }
+                
+                memoryChartInstance.update();
+            }
+        }
+
+        flightInput.addEventListener('input', updateApplicationState);
+        nameInput.addEventListener('input', updateApplicationState);
+        phoneInput.addEventListener('input', updateApplicationState);
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initChart();
+            updateApplicationState();
+        });
+    </script>
+</body>
+</html>
